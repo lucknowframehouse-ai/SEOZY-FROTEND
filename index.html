@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SEOzy — AI SEO Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #050810;
+    --surface: #0d1117;
+    --border: rgba(255,255,255,0.07);
+    --accent: #00E5B4;
+    --accent3: #FF3E6C;
+    --text: #F0F4FF;
+    --muted: #6B7A99;
+    --card: rgba(255,255,255,0.03);
+    --backend: https://seozy-backend-production.up.railway.app;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+  .orb { position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0; }
+  .orb1 { width: 500px; height: 500px; background: rgba(0,229,180,0.08); top: -100px; left: -100px; animation: float1 8s ease-in-out infinite; }
+  .orb2 { width: 400px; height: 400px; background: rgba(0,102,255,0.08); bottom: 100px; right: -100px; animation: float2 10s ease-in-out infinite; }
+  @keyframes float1 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(30px,40px)} }
+  @keyframes float2 { 0%,100%{transform:translate(0,0)} 50%{transform:translate(-40px,-30px)} }
+
+nav {
+position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+padding: 20px 40px;
+display: flex; align-items: center; justify-content: space-between;
+backdrop-filter: blur(20px);
+background: rgba(5,8,16,0.7);
+border-bottom: 1px solid var(–border);
+}
+.logo { font-family: ‘Syne’, sans-serif; font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.logo-dot { width: 8px; height: 8px; background: var(–accent); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(0,229,180,0.4)} 50%{box-shadow:0 0 0 8px rgba(0,229,180,0)} }
+
+.hero {
+position: relative; z-index: 1;
+min-height: 100vh;
+display: flex; flex-direction: column; align-items: center; justify-content: center;
+padding: 120px 40px 80px; text-align: center;
+}
+.badge {
+display: inline-flex; align-items: center; gap: 8px;
+background: rgba(0,229,180,0.08); border: 1px solid rgba(0,229,180,0.2);
+padding: 8px 18px; border-radius: 100px;
+font-size: 12px; font-weight: 500; color: var(–accent);
+letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 32px;
+animation: fadeUp 0.6s ease both;
+}
+.hero h1 {
+font-family: ‘Syne’, sans-serif;
+font-size: clamp(42px, 7vw, 84px); font-weight: 800;
+line-height: 1.0; letter-spacing: -2px; margin-bottom: 24px;
+animation: fadeUp 0.6s ease 0.1s both;
+}
+.hero h1 .accent { color: var(–accent); }
+.hero p { max-width: 560px; font-size: 18px; color: var(–muted); font-weight: 300; line-height: 1.7; margin-bottom: 48px; animation: fadeUp 0.6s ease 0.2s both; }
+
+.input-wrapper { width: 100%; max-width: 620px; position: relative; animation: fadeUp 0.6s ease 0.3s both; margin-bottom: 20px; }
+.url-input {
+width: 100%;
+background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+border-radius: 16px; padding: 20px 160px 20px 56px;
+color: var(–text); font-family: ‘DM Sans’, sans-serif; font-size: 16px; outline: none; transition: all 0.3s;
+}
+.url-input:focus { border-color: var(–accent); background: rgba(0,229,180,0.04); box-shadow: 0 0 0 3px rgba(0,229,180,0.1); }
+.url-input::placeholder { color: rgba(107,122,153,0.7); }
+.input-icon { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); color: var(–muted); font-size: 18px; }
+.analyze-btn {
+position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+background: var(–accent); color: #000; border: none;
+padding: 12px 24px; border-radius: 10px;
+font-family: ‘Syne’, sans-serif; font-size: 14px; font-weight: 700;
+cursor: pointer; transition: all 0.2s; white-space: nowrap;
+}
+.analyze-btn:hover { background: #fff; transform: translateY(-50%) scale(1.02); }
+.analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* LOADING */
+.loading-state {
+display: none;
+flex-direction: column; align-items: center; gap: 16px;
+padding: 40px; animation: fadeUp 0.4s ease both;
+}
+.loading-state.show { display: flex; }
+.spinner {
+width: 48px; height: 48px; border-radius: 50%;
+border: 3px solid rgba(0,229,180,0.1);
+border-top-color: var(–accent);
+animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 14px; color: var(–muted); }
+.loading-text span { color: var(–accent); font-weight: 500; }
+
+/* RESULTS */
+.results-wrapper {
+display: none;
+width: 100%; max-width: 900px;
+margin-top: 48px;
+animation: fadeUp 0.6s ease both;
+}
+.results-wrapper.show { display: block; }
+
+.results-grid { display: grid; gap: 16px; }
+
+/* SCORE */
+.score-banner {
+background: var(–card); border: 1px solid rgba(0,229,180,0.2);
+border-radius: 20px; padding: 28px 32px;
+display: flex; align-items: center; gap: 32px;
+flex-wrap: wrap;
+}
+.score-big {
+font-family: ‘Syne’, sans-serif; font-size: 64px; font-weight: 800;
+line-height: 1; letter-spacing: -2px;
+}
+.score-big.excellent { color: var(–accent); }
+.score-big.good { color: #FFB800; }
+.score-big.poor { color: var(–accent3); }
+.score-info { flex: 1; }
+.score-info h3 { font-family: ‘Syne’, sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+.score-info p { font-size: 14px; color: var(–muted); font-weight: 300; }
+
+/* RESULT CARD */
+.result-card {
+background: var(–card); border: 1px solid var(–border);
+border-radius: 16px; padding: 22px; position: relative; overflow: hidden;
+transition: all 0.2s;
+}
+.result-card:hover { border-color: rgba(0,229,180,0.2); }
+.card-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; color: var(–muted); margin-bottom: 14px; }
+.compare-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.compare-box { padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; }
+.compare-box.old { background: rgba(255,62,108,0.05); border: 1px solid rgba(255,62,108,0.1); color: rgba(240,244,255,0.5); }
+.compare-box.new { background: rgba(0,229,180,0.05); border: 1px solid rgba(0,229,180,0.15); }
+.compare-mini-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 6px; opacity: 0.7; }
+.compare-mini-label.old { color: var(–accent3); }
+.compare-mini-label.new { color: var(–accent); }
+
+.copy-btn {
+display: inline-flex; align-items: center; gap: 6px;
+background: transparent; border: 1px solid var(–border); color: var(–muted);
+padding: 7px 16px; border-radius: 8px; font-size: 12px;
+cursor: pointer; font-family: ‘DM Sans’, sans-serif; transition: all 0.2s;
+}
+.copy-btn:hover { border-color: var(–accent); color: var(–accent); background: rgba(0,229,180,0.05); }
+
+/* ISSUES */
+.issues-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.issue-pill {
+display: flex; align-items: center; gap: 8px;
+padding: 10px 14px; border-radius: 10px; font-size: 13px;
+background: rgba(255,184,0,0.05); border: 1px solid rgba(255,184,0,0.1);
+}
+.issue-dot-w { width: 7px; height: 7px; border-radius: 50%; background: #FFB800; flex-shrink: 0; }
+
+/* SCHEMA */
+.schema-box {
+background: #0a0e18; border: 1px solid var(–border);
+border-radius: 10px; padding: 16px;
+font-family: monospace; font-size: 12px; color: #64B5F6; line-height: 1.8;
+white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow-y: auto;
+}
+
+/* ERROR */
+.error-box {
+display: none;
+background: rgba(255,62,108,0.05); border: 1px solid rgba(255,62,108,0.2);
+border-radius: 14px; padding: 20px; text-align: center;
+color: var(–accent3); font-size: 14px; margin-top: 20px;
+}
+.error-box.show { display: block; }
+
+@keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+@media(max-width: 600px) {
+nav { padding: 16px 20px; }
+.hero { padding: 100px 20px 60px; }
+.compare-row { grid-template-columns: 1fr; }
+.issues-grid { grid-template-columns: 1fr; }
+.score-banner { flex-direction: column; gap: 16px; }
+.analyze-btn { position: static; transform: none; width: 100%; margin-top: 10px; padding: 14px; border-radius: 12px; }
+.url-input { padding: 20px 20px; }
+.input-wrapper { display: flex; flex-direction: column; gap: 10px; }
+}
+</style>
+
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<nav>
+  <div class="logo"><span class="logo-dot"></span>SEOzy</div>
+  <span style="font-size:12px;color:var(--muted);">AI SEO Analyzer</span>
+</nav>
+
+<section class="hero">
+  <div class="badge">⚡ Powered by Claude AI</div>
+  <h1>Get <span class="accent">100/100</span><br>SEO Score Fast.</h1>
+  <p>URL daalo — AI instantly analyze karega aur exact fixes batayega.</p>
+
+  <div class="input-wrapper">
+    <span class="input-icon">🔗</span>
+    <input type="text" class="url-input" id="urlInput" placeholder="https://yourwebsite.com">
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyzeURL()">Analyze →</button>
+  </div>
+
+  <!-- LOADING -->
+
+  <div class="loading-state" id="loadingState">
+    <div class="spinner"></div>
+    <div class="loading-text">AI analyze kar raha hai <span id="analyzingUrl"></span></div>
+  </div>
+
+  <!-- ERROR -->
+
+  <div class="error-box" id="errorBox">
+    ❌ <span id="errorMsg">Kuch problem aayi — dobara try karo</span>
+  </div>
+
+  <!-- RESULTS -->
+
+  <div class="results-wrapper" id="resultsWrapper">
+    <div class="results-grid">
+
+```
+  <!-- SCORE BANNER -->
+  <div class="score-banner">
+    <div class="score-big" id="scoreNum">--</div>
+    <div class="score-info">
+      <h3 id="scoreTitle">SEO Score</h3>
+      <p id="scoreDesc">Analysis complete</p>
+    </div>
+  </div>
+
+  <!-- META TITLE -->
+  <div class="result-card">
+    <div class="card-label">Meta Title</div>
+    <div class="compare-row">
+      <div class="compare-box old">
+        <div class="compare-mini-label old">Current</div>
+        <span id="currentTitle">—</span>
+      </div>
+      <div class="compare-box new">
+        <div class="compare-mini-label new">AI Suggested</div>
+        <span id="improvedTitle">—</span>
+      </div>
+    </div>
+    <button class="copy-btn" onclick="copyText('improvedTitle')">📋 Copy</button>
+  </div>
+
+  <!-- META DESC -->
+  <div class="result-card">
+    <div class="card-label">Meta Description</div>
+    <div class="compare-row">
+      <div class="compare-box old">
+        <div class="compare-mini-label old">Current</div>
+        <span id="currentDesc">—</span>
+      </div>
+      <div class="compare-box new">
+        <div class="compare-mini-label new">AI Suggested</div>
+        <span id="improvedDesc">—</span>
+      </div>
+    </div>
+    <button class="copy-btn" onclick="copyText('improvedDesc')">📋 Copy</button>
+  </div>
+
+  <!-- ISSUES -->
+  <div class="result-card">
+    <div class="card-label">Issues Found</div>
+    <div class="issues-grid" id="issuesList"></div>
+  </div>
+
+  <!-- SCHEMA -->
+  <div class="result-card">
+    <div class="card-label">Schema Markup (JSON-LD) — Copy & paste karo &lt;head&gt; mein</div>
+    <div class="schema-box" id="schemaBox">—</div>
+    <button class="copy-btn" style="margin-top:12px" onclick="copySchema()">📋 Copy Schema</button>
+  </div>
+
+</div>
+```
+
+  </div>
+</section>
+
+<script>
+const BACKEND = "https://seozy-backend-production.up.railway.app";
+
+async function analyzeURL() {
+  const input = document.getElementById('urlInput');
+  const btn = document.getElementById('analyzeBtn');
+  let url = input.value.trim();
+
+  if (!url) {
+    input.style.borderColor = '#FF3E6C';
+    input.placeholder = 'URL daalo pehle!';
+    setTimeout(() => { input.style.borderColor = ''; input.placeholder = 'https://yourwebsite.com'; }, 2000);
+    return;
+  }
+
+  if (!url.startsWith('http')) url = 'https://' + url;
+
+  // Show loading
+  document.getElementById('loadingState').classList.add('show');
+  document.getElementById('resultsWrapper').classList.remove('show');
+  document.getElementById('errorBox').classList.remove('show');
+  document.getElementById('analyzingUrl').textContent = url;
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+
+  try {
+    const res = await fetch(`${BACKEND}/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+
+    const data = await res.json();
+
+    if (data.error) throw new Error(data.error);
+
+    // Hide loading
+    document.getElementById('loadingState').classList.remove('show');
+
+    // Score
+    const score = data.seo_score || 0;
+    const scoreEl = document.getElementById('scoreNum');
+    scoreEl.textContent = score + '/100';
+    scoreEl.className = 'score-big ' + (score >= 80 ? 'excellent' : score >= 60 ? 'good' : 'poor');
+    document.getElementById('scoreTitle').textContent = score >= 80 ? '🟢 Excellent SEO!' : score >= 60 ? '🟡 Good, needs work' : '🔴 Needs urgent fixes';
+    document.getElementById('scoreDesc').textContent = `Analysis complete for ${url}`;
+
+    // Titles
+    document.getElementById('currentTitle').textContent = data.current_title || 'Not found';
+    document.getElementById('improvedTitle').textContent = data.improved_title || '—';
+    document.getElementById('currentDesc').textContent = data.current_description || 'Not found';
+    document.getElementById('improvedDesc').textContent = data.improved_description || '—';
+
+    // Issues
+    const issuesList = document.getElementById('issuesList');
+    issuesList.innerHTML = '';
+    (data.issues || []).forEach(issue => {
+      issuesList.innerHTML += `<div class="issue-pill"><div class="issue-dot-w"></div>${issue}</div>`;
+    });
+    if (!data.issues || data.issues.length === 0) {
+      issuesList.innerHTML = '<div class="issue-pill" style="border-color:rgba(0,229,180,0.2);background:rgba(0,229,180,0.05)"><div class="issue-dot-w" style="background:var(--accent)"></div>No major issues found!</div>';
+    }
+
+    // Schema
+    document.getElementById('schemaBox').textContent = JSON.stringify(data.schema || {}, null, 2);
+
+    // Show results
+    document.getElementById('resultsWrapper').classList.add('show');
+    document.getElementById('resultsWrapper').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  } catch (err) {
+    document.getElementById('loadingState').classList.remove('show');
+    document.getElementById('errorBox').classList.add('show');
+    document.getElementById('errorMsg').textContent = 'Error: ' + (err.message || 'Kuch problem aayi — dobara try karo');
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Analyze →';
+}
+
+function copyText(id) {
+  const text = document.getElementById(id).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('Copied!');
+  });
+}
+
+function copySchema() {
+  const text = document.getElementById('schemaBox').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('Schema copied!');
+  });
+}
+
+document.getElementById('urlInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyzeURL();
+});
+</script>
+
+</body>
+</html>
